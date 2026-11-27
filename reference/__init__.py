@@ -62,6 +62,7 @@ def load():
     library.pachi_seed.argtypes = [ctypes.c_ulong]
     library.pachi_play.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
     library.pachi_genmove.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+    library.pachi_genmove_cleanup.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
     library.pachi_black_margin.restype = ctypes.c_double
     library.pachi_black_margin.argtypes = [ctypes.c_void_p]
     library.pachi_stone.argtypes = [ctypes.c_void_p, ctypes.c_int]

@@ -17,14 +17,23 @@ def c():
     return reference.load()
 
 
-def play_game(c, seed, playouts, opponent_share, max_moves=200):
+def opponent_dead_stones(player, color):
+    """Stones of the opponent of ``color`` in the groups Pachi judges dead."""
+    dead = player.engine.dead_group_list(player.board)
+    return [int(coord) for coord in dead if player.board.b[int(coord)] == 3 - color]
+
+
+def play_game(c, seed, playouts, opponent_share, max_moves=200, pass_all_alive=False):
     """Pachi against itself, or against random moves for some of the moves.
 
-    Returns the moves; every move and the final margin must equal C's.
+    Returns the moves; every move and the final margin must equal C's. With
+    ``pass_all_alive``, Pachi must never pass while the opponent has dead
+    stones on the board.
     """
     handle = c.pachi_new(9, 7.5, 1)
     c.pachi_seed(seed)
-    ours = PachiPlayer(9, 7.5, seed=seed)
+    ours = PachiPlayer(9, 7.5, seed=seed, pass_all_alive=pass_all_alive)
+    c_genmove = c.pachi_genmove_cleanup if pass_all_alive else c.pachi_genmove
     generator = np.random.default_rng(seed)
     color = 1
     passes = 0
@@ -44,9 +53,11 @@ def play_game(c, seed, playouts, opponent_share, max_moves=200):
             assert c.pachi_play(handle, point, color) == 1, (seed, step)
             move = point
         else:
-            theirs = c.pachi_genmove(handle, color, playouts)
+            theirs = c_genmove(handle, color, playouts)
             move = ours.genmove(color, playouts)
             assert move == theirs, (seed, step, moves)
+            if pass_all_alive and move == -1:
+                assert not opponent_dead_stones(ours, color), (seed, step, moves)
         moves.append(move)
         if move == -2:
             break
@@ -86,3 +97,10 @@ def test_resign_threshold_option():
     for _ in range(12):
         assert never.genmove(color, 1000) != -2
         color = 3 - color
+
+
+@pytest.mark.parametrize("seed", [4, 5])
+def test_pass_all_alive_games_equal_c(c, seed):
+    """The cleanup mode (C: kgs-genmove_cleanup): the same moves as C, and no
+    pass while the opponent's dead stones are on the board."""
+    play_game(c, seed, playouts=500, opponent_share=0.4, pass_all_alive=True)

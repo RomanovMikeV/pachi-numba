@@ -101,16 +101,18 @@ pachi_play(void *handle, int point, int color)
 	return 1;
 }
 
-/* Let Pachi choose and play a move with a number of random games. */
-int
-pachi_genmove(void *handle, int color, int playouts)
+/* Let Pachi choose and play a move with a number of random games. With
+ * pass_all_alive (GTP kgs-genmove_cleanup), Pachi passes only when all
+ * stones on the board are alive: it captures the opponent's dead ones first. */
+static int
+genmove(void *handle, int color, int playouts, bool pass_all_alive)
 {
 	struct pachi_game *game = handle;
 	struct time_info ti = { .period = TT_NULL };
 	char games[32];
 	snprintf(games, sizeof(games), "=%d", playouts);
 	time_parse(&ti, games);
-	coord_t *c = game->engine->genmove(game->engine, game->board, &ti, color, false);
+	coord_t *c = game->engine->genmove(game->engine, game->board, &ti, color, pass_all_alive);
 	coord_t coord = *c;
 	coord_done(c);
 	if (!is_resign(coord)) {
@@ -118,6 +120,18 @@ pachi_genmove(void *handle, int color, int playouts)
 		board_play(game->board, &m);
 	}
 	return to_point(game->board, coord);
+}
+
+int
+pachi_genmove(void *handle, int color, int playouts)
+{
+	return genmove(handle, color, playouts, false);
+}
+
+int
+pachi_genmove_cleanup(void *handle, int color, int playouts)
+{
+	return genmove(handle, color, playouts, true);
 }
 
 /* Black's area minus white's area minus komi; Pachi's engine decides
