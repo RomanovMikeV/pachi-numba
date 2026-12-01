@@ -61,7 +61,8 @@ print("black's margin:", pachi.black_margin())
 - Points are numbered row by row from the top-left corner (`0` is A9 on
   9x9, `80` is J1); `-1` is a pass and `-2` a resignation.
 - `genmove(color, playouts)` lets Pachi choose and play a move after that
-  many simulations (at least 500, as in Pachi); `play(point, color)` plays
+  many simulations (C Pachi needs at least 500; fewer play weaker legal
+  moves, without a C reference to compare with); `play(point, color)` plays
   a move of the opponent (returns `False` if it is illegal);
   `black_margin()` is black's area minus white's area and komi, with the
   groups Pachi considers dead removed; `stone(point)` is 0, 1 or 2.

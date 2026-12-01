@@ -104,3 +104,23 @@ def test_pass_all_alive_games_equal_c(c, seed):
     """The cleanup mode (C: kgs-genmove_cleanup): the same moves as C, and no
     pass while the opponent's dead stones are on the board."""
     play_game(c, seed, playouts=500, opponent_share=0.4, pass_all_alive=True)
+
+
+@pytest.mark.parametrize("playouts", [1, 50, 200])
+def test_fewer_simulations_than_c_play_whole_games(playouts):
+    """Below C's minimum of 500 every move is legal and the game is scored."""
+    player = PachiPlayer(9, 7.5, seed=playouts)
+    color, passes = 1, 0
+    for _ in range(200):
+        move = player.genmove(color, playouts)
+        if move == -2 or passes + (move == -1) == 2:
+            break
+        assert move == -1 or player.stone(move) == color  # played on the board
+        passes = passes + 1 if move == -1 else 0
+        color = 3 - color
+    assert np.isfinite(player.black_margin())
+
+
+def test_no_simulations_is_an_error():
+    with pytest.raises(ValueError):
+        PachiPlayer(9, 7.5, seed=1).genmove(1, 0)

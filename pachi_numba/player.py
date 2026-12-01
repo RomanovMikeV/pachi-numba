@@ -13,7 +13,10 @@ from . import random as fast
 from .move import PASS, is_pass, is_resign
 from .uct.uct import UctEngine
 
-MIN_PLAYOUTS = 500
+# C Pachi asserts at least 500 simulations per move (GJ_MINGAMES). Fewer
+# give a weaker player, for example a ladder of opponents; it has no C
+# reference. The check of a pass still runs 500 simulations.
+MIN_PLAYOUTS = 1
 
 
 class PachiPlayer:

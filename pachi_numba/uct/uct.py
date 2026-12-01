@@ -249,9 +249,14 @@ class UctEngine:
             self._reset_state()
 
     def genmove(self, b, color, games, pass_all_alive=False):
-        """The move for ``color`` after ``games`` simulations in total in the tree."""
-        if games < GJ_MINGAMES:
-            raise ValueError(f"Pachi needs at least {GJ_MINGAMES} simulations per move")
+        """The move for ``color`` after ``games`` simulations in total in the tree.
+
+        Unlike C, which asserts ``games >= GJ_MINGAMES``, fewer simulations
+        are allowed: a weaker player. The pass check still runs
+        ``GJ_MINGAMES`` simulations of the ownermap.
+        """
+        if games < 1:
+            raise ValueError("Pachi needs at least 1 simulation per move")
         if pass_all_alive:
             self.u.flags[PASS_ALL_ALIVE] = 1
 
