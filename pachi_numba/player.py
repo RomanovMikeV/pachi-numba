@@ -40,6 +40,14 @@ class PachiPlayer:
         count of the board as it stands, all stones alive, gives the result.
         False (the default) passes once the game is decided and leaves dead
         stones to ``black_margin``.
+    pass_when_settled : bool
+        Not in C. Pass only when every empty point belongs to one color in
+        the count of the board as it stands (eyes do; a region that touches
+        both colors does not); otherwise play the second-best move. Pachi
+        plays to win, not to win by much: without this it passes a won game
+        while stray stones of the opponent still make its area neutral, and
+        a count of the board as it stands then gives a smaller margin.
+        False (the default) passes as C does.
 
     Examples
     --------
@@ -48,12 +56,13 @@ class PachiPlayer:
     """
 
     def __init__(self, size=9, komi=7.5, seed=None, resign_threshold=0.2,
-                 pass_all_alive=False):
+                 pass_all_alive=False, pass_when_settled=False):
         self.board = pb.board_init(size)
         self.board.komi[0] = komi
         pb.board_set_rules(self.board, "chinese")
         self.engine = UctEngine(self.board, resign_threshold=resign_threshold)
         self.pass_all_alive = bool(pass_all_alive)
+        self.pass_when_settled = bool(pass_when_settled)
         if seed is not None:
             self.seed(seed)
 
@@ -93,7 +102,8 @@ class PachiPlayer:
         if playouts < MIN_PLAYOUTS:
             raise ValueError(f"Pachi needs at least {MIN_PLAYOUTS} playouts")
         coord = self.engine.genmove(self.board, color, playouts,
-                                    pass_all_alive=self.pass_all_alive)
+                                    pass_all_alive=self.pass_all_alive,
+                                    pass_when_settled=self.pass_when_settled)
         if not is_resign(coord):
             pb.board_play(self.board, coord, color)
         return self._point(coord)

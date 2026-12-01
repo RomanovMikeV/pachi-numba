@@ -69,6 +69,11 @@ print("black's margin:", pachi.black_margin())
 - `PachiPlayer(..., resign_threshold=0.2)`: Pachi resigns when the win
   chance of its best move is below this (Pachi's option of the same name);
   0 never resigns, e.g. to record complete games.
+- `PachiPlayer(..., pass_when_settled=True)` (not in C Pachi): Pachi passes
+  only when every empty point belongs to one color in a count of the board
+  as it stands; otherwise it plays its second-best move. Pachi plays to win,
+  not to win by much, so by default it may pass a won game while stray
+  stones of the opponent still make its area neutral.
 - The first use compiles the engine, which takes about a minute and a
   half; numba caches the result, and later programs start in about a
   second.

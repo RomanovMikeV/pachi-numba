@@ -52,7 +52,9 @@ RESIGN_THRESHOLD = 0.2
 INITIAL_TREE_CAPACITY = 4096
 
 # Uct.flags
-PASS_ALL_ALIVE, ALLOW_LOSING_PASS, TERRITORY_SCORING, DYNKOMI_MASK, NUM_FLAGS = range(5)
+# PASS_WHEN_SETTLED is not in C: see uct_pass_is_safe.
+PASS_ALL_ALIVE, ALLOW_LOSING_PASS, TERRITORY_SCORING, DYNKOMI_MASK, PASS_WHEN_SETTLED, \
+    NUM_FLAGS = range(6)
 
 Uct = namedtuple("Uct", ["params", "policy", "prior_settings", "playout_policy", "ownermap",
                          "rng", "flags"])
@@ -70,6 +72,11 @@ def dead_group_list(u, b, q):
 
 @njit(cache=True, nogil=True, error_model="numpy", _nrt=True)
 def uct_pass_is_safe(u, t, b, color, pass_all_alive):
+    # Not in C: with PASS_WHEN_SETTLED, no pass while an empty point is neutral
+    # in the count of the board as it stands. Pachi plays to win, not to win
+    # by much: it would pass a won game with points left to take.
+    if u.flags[PASS_WHEN_SETTLED] and pb.board_has_unsettled_points(b):
+        return False
     # Make sure enough playouts are simulated to get a reasonable dead group list.
     while u.ownermap.playouts[0] < GJ_MINGAMES:
         walk.uct_playout(u.params, u.policy, u.prior_settings, u.playout_policy, u.ownermap, t, b,
@@ -248,17 +255,20 @@ class UctEngine:
             self.initial_extra_komi = self.tree.floats[tr.EXTRA_KOMI]
             self._reset_state()
 
-    def genmove(self, b, color, games, pass_all_alive=False):
+    def genmove(self, b, color, games, pass_all_alive=False, pass_when_settled=False):
         """The move for ``color`` after ``games`` simulations in total in the tree.
 
         Unlike C, which asserts ``games >= GJ_MINGAMES``, fewer simulations
         are allowed: a weaker player. The pass check still runs
-        ``GJ_MINGAMES`` simulations of the ownermap.
+        ``GJ_MINGAMES`` simulations of the ownermap. ``pass_when_settled``
+        (not in C) forbids a pass while the board has neutral empty points;
+        Pachi then plays its second-best move.
         """
         if games < 1:
             raise ValueError("Pachi needs at least 1 simulation per move")
         if pass_all_alive:
             self.u.flags[PASS_ALL_ALIVE] = 1
+        self.u.flags[PASS_WHEN_SETTLED] = 1 if pass_when_settled else 0
 
         # uct_genmove_setup()
         b.ints[pb.SUPERKO_VIOLATION] = 0

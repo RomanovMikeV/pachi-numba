@@ -9,6 +9,7 @@ import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 
 import reference  # noqa: E402
+from pachi_numba import board as pb  # noqa: E402
 from pachi_numba.player import PachiPlayer  # noqa: E402
 
 
@@ -124,3 +125,61 @@ def test_fewer_simulations_than_c_play_whole_games(playouts):
 def test_no_simulations_is_an_error():
     with pytest.raises(ValueError):
         PachiPlayer(9, 7.5, seed=1).genmove(1, 0)
+
+
+def unsettled(player):
+    return bool(pb.board_has_unsettled_points(player.board))
+
+
+def test_unsettled_points_of_small_positions():
+    player = PachiPlayer(9, 7.5, seed=1)
+    assert unsettled(player)  # an empty board belongs to nobody
+    player.play(40, 1)
+    assert not unsettled(player)  # one stone: every empty point touches black only
+    player.play(10, 2)
+    assert unsettled(player)  # one region touches both colors
+    walls = PachiPlayer(9, 7.5, seed=1)
+    for row in range(9):
+        walls.play(row * 9 + 3, 1)  # a black wall on column D
+        walls.play(row * 9 + 4, 2)  # a white wall on column E
+    assert not unsettled(walls)  # black owns A-C, white owns F-J
+
+
+def play_against_early_passes(seed, playouts, pass_when_settled, own_moves=4):
+    """Pachi (white) against a player that plays ``own_moves`` random moves,
+    then passes. Returns whether Pachi passed while points were unsettled,
+    and white's margin in the count of the final board as it stands."""
+    pachi = PachiPlayer(9, 7.5, seed=seed, resign_threshold=0.0, pass_all_alive=True,
+                        pass_when_settled=pass_when_settled)
+    generator = np.random.default_rng(seed)
+    passed_unsettled = False
+    last_was_pass = False
+    for move_number in range(200):
+        if move_number % 2 == 1:
+            move = pachi.genmove(2, playouts)
+            passed_unsettled = passed_unsettled or (move == -1 and unsettled(pachi))
+        elif move_number // 2 < own_moves:
+            candidates = [p for p in range(81) if pachi.stone(p) == 0]
+            generator.shuffle(candidates)
+            move = next(point for point in candidates if pachi.play(point, 1))
+        else:
+            move = -1
+            assert pachi.play(move, 1)
+        if move == -1 and last_was_pass:
+            break
+        last_was_pass = move == -1
+    white_margin = float(pb.board_official_score(pachi.board, np.zeros(1, np.int32), 0))
+    return passed_unsettled, white_margin
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_pass_when_settled_plays_until_every_point_has_an_owner(seed):
+    passed_unsettled, white_margin = play_against_early_passes(seed, 100, True)
+    assert not passed_unsettled
+    assert white_margin > 60  # black's few stones are captured, the board is white's
+
+
+def test_without_pass_when_settled_pachi_passes_won_games_early():
+    """The default (as C): some of these games end with neutral points."""
+    results = [play_against_early_passes(seed, 100, False) for seed in range(6)]
+    assert any(passed_unsettled for passed_unsettled, _ in results)

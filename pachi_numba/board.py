@@ -1109,6 +1109,29 @@ def board_official_score(b, dead_groups, num_dead):
     return _komi_score(b, scores[S_WHITE], scores[S_BLACK])
 
 
+@njit(cache=True, nogil=True, _nrt=True)
+def board_has_unsettled_points(b):
+    """Whether an empty point belongs to neither color, the board counted as it stands.
+
+    Not in C. The count of ``board_official_score`` with no dead groups: an
+    empty region that touches stones of both colors is neutral, one that
+    touches no stones belongs to nobody. Eyes touch one color only, so they
+    are settled.
+    """
+    size2 = board_size2(b)
+    ownermap = np.zeros(size2, np.int64)
+    o = (0, 1, 2, 0)  # as board_official_score: the edge is nobody's
+    for c in range(size2):
+        ownermap[c] = o[b.b[c]]
+    while board_tromp_taylor_iter(b, ownermap):
+        pass
+    for fi in range(b.ints[FLEN]):
+        c = b.f[fi]
+        if ownermap[c] == 0 or ownermap[c] == 3:
+            return True
+    return False
+
+
 def board_print(b):
     """A plain text picture of the board (for debugging; not C's layout)."""
     size = int(board_size(b))
